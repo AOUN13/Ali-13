@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SPM Scoring Sheet</title>
+<style>
+  :root{
+    --ink:#1d2433; --muted:#5b6478; --line:#d9dee8; --bg:#f6f7fb; --card:#fff;
+    --accent:#2f5bd3; --ok:#1f8a4c; --okbg:#e5f5ec; --bad:#c0392b; --badbg:#fbe9e7;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:16px 24px}
+  header h1{margin:0;font-size:20px}
+  header p{margin:4px 0 0;color:var(--muted);font-size:13px}
+  main{max-width:1200px;margin:0 auto;padding:20px 24px 60px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:18px}
+  .card h2{margin:0 0 12px;font-size:16px}
+  .row{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+  label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:4px}
+  input[type=text],input[type=number],input[type=date],select{
+    font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;min-width:0;color:var(--ink);background:#fff}
+  .chk{flex-direction:row;align-items:center;gap:6px;font-size:14px;color:var(--ink)}
+  button{font:inherit;padding:7px 14px;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
+  button.ghost{background:#fff;color:var(--accent)}
+  button.danger{border-color:var(--bad);background:#fff;color:var(--bad)}
+  button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .tabs{display:flex;gap:6px;margin-bottom:12px}
+  .tabs button{background:#fff;color:var(--ink);border-color:var(--line)}
+  .tabs button[aria-selected=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
+  table{border-collapse:collapse;width:100%}
+  th,td{border:1px solid var(--line);padding:4px 6px;text-align:center}
+  th{background:#eef1f8;font-size:13px}
+  .grid input{width:54px;text-align:center;padding:4px}
+  .grid td.item{color:var(--muted);font-size:12px;width:40px}
+  td.ok{background:var(--okbg)} td.bad{background:var(--badbg)}
+  td.ok input{border-color:var(--ok)} td.bad input{border-color:var(--bad)}
+  tfoot td{font-weight:600;background:#f3f5fa}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+  .stat{border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+  .stat .k{font-size:12px;color:var(--muted)} .stat .v{font-size:22px;font-weight:600}
+  .note{font-size:12px;color:var(--muted)}
+  .warn{color:var(--bad);font-weight:600}
+  .scroll{overflow-x:auto}
+  .hidden{display:none}
+  @media print{
+    header,.noprint,.tabs{display:none!important}
+    body{background:#fff} .card{border:none;padding:0}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Standard Progressive Matrices (SPM) — Scoring Sheet</h1>
+  <p>Enter the answer key once, then score each participant. Data stays in this browser (localStorage) and can be exported as CSV for SPSS/Excel.</p>
+</header>
+
+<main>
+  <div class="tabs noprint" role="tablist">
+    <button role="tab" aria-selected="true" data-tab="score">1. Score participant</button>
+    <button role="tab" aria-selected="false" data-tab="key">2. Answer key</button>
+    <button role="tab" aria-selected="false" data-tab="norms">3. Norms (optional)</button>
+    <button role="tab" aria-selected="false" data-tab="data">4. Saved records</button>
+  </div>
+
+  <!-- ===== SCORE ===== -->
+  <section id="tab-score">
+    <div class="card">
+      <h2>Participant details</h2>
+      <div class="row">
+        <label>Participant ID <input type="text" id="pid" size="10"></label>
+        <label>Name (optional) <input type="text" id="pname" size="18"></label>
+        <label>Age (years) <input type="number" id="page" min="5" max="100" step="0.5" style="width:90px"></label>
+        <label>Gender
+          <select id="pgender"><option value=""></option><option>Male</option><option>Female</option><option>Other</option></select>
+        </label>
+        <label>Test date <input type="date" id="pdate"></label>
+        <label class="chk noprint"><input type="checkbox" id="includeE" checked> Include Set E</label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Responses (type the option number the participant chose)</h2>
+      <div id="keyMissing" class="warn hidden">Answer key is incomplete — go to “2. Answer key” first. Responses can still be typed.</div>
+      <div class="scroll"><table class="grid" id="respTable"></table></div>
+      <p class="note">Sets A &amp; B have options 1–6; Sets C, D &amp; E have options 1–8. Leave blank for omitted items (scored 0). Green = correct, red = wrong. Tip: press Enter or ↓ to move down a column.</p>
+    </div>
+
+    <div class="card">
+      <h2>Results</h2>
+      <div class="stats" id="stats"></div>
+      <div id="discrep" style="margin-top:12px"></div>
+      <div class="row noprint" style="margin-top:14px">
+        <button id="saveBtn">Save record</button>
+        <button class="ghost" id="clearBtn">Clear responses</button>
+        <button class="ghost" id="printBtn">Print</button>
+      </div>
+      <p id="saveMsg" class="note"></p>
+    </div>
+  </section>
+
+  <!-- ===== KEY ===== -->
+  <section id="tab-key" class="hidden">
+    <div class="card">
+      <h2>Answer key</h2>
+      <p class="note">Enter the correct option for each item from your official SPM manual / scoring key. It is saved in this browser only. Use Export/Import to move it to another computer.</p>
+      <div class="scroll"><table class="grid" id="keyTable"></table></div>
+      <div class="row noprint" style="margin-top:12px">
+        <button id="saveKeyBtn">Save key</button>
+        <button class="ghost" id="exportKeyBtn">Export key (.json)</button>
+        <label class="ghost" style="flex-direction:row;align-items:center;gap:6px;color:var(--accent);cursor:pointer">
+          <input type="file" id="importKey" accept=".json" style="display:none"><span style="border:1px solid var(--accent);padding:7px 14px;border-radius:6px">Import key</span>
+        </label>
+      </div>
+      <p id="keyMsg" class="note"></p>
+    </div>
+  </section>
+
+  <!-- ===== NORMS ===== -->
+  <section id="tab-norms" class="hidden">
+    <div class="card">
+      <h2>Percentile norms &amp; expected score composition</h2>
+      <p class="note">Optional. Paste rows from the norm table for your population. Format per line: <code>minAge,maxAge,rawScore,percentile</code> e.g. <code>18,25,52,75</code>. The sheet takes the highest raw score ≤ the participant's total within their age band.</p>
+      <textarea id="normText" rows="10" style="width:100%;font:13px monospace;padding:8px;border:1px solid var(--line);border-radius:6px"></textarea>
+      <p class="note" style="margin-top:14px">Expected set composition (for the discrepancy/consistency check). Format per line: <code>total,A,B,C,D,E</code> — taken from the manual's “expected composition of total score” table.</p>
+      <textarea id="compText" rows="8" style="width:100%;font:13px monospace;padding:8px;border:1px solid var(--line);border-radius:6px"></textarea>
+      <div class="row noprint" style="margin-top:12px"><button id="saveNormBtn">Save norms</button></div>
+      <p id="normMsg" class="note"></p>
+      <h3 style="font-size:14px;margin:16px 0 6px">Grade (common SPM convention, based on percentile)</h3>
+      <table style="max-width:520px">
+        <tr><th>Grade</th><th>Percentile</th><th>Description</th></tr>
+        <tr><td>I</td><td>≥ 95</td><td>Intellectually superior</td></tr>
+        <tr><td>II</td><td>75 – 94</td><td>Definitely above average</td></tr>
+        <tr><td>III</td><td>25 – 74</td><td>Intellectually average</td></tr>
+        <tr><td>IV</td><td>6 – 24</td><td>Definitely below average</td></tr>
+        <tr><td>V</td><td>≤ 5</td><td>Intellectually impaired</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <!-- ===== DATA ===== -->
+  <section id="tab-data" class="hidden">
+    <div class="card">
+      <h2>Saved records</h2>
+      <div class="scroll"><table id="dataTable"></table></div>
+      <div class="row noprint" style="margin-top:12px">
+        <button id="csvBtn">Export CSV (summary)</button>
+        <button class="ghost" id="csvItemBtn">Export CSV (item-level 0/1)</button>
+        <button class="danger" id="wipeBtn">Delete all records</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+const SETS = ['A','B','C','D','E'];
+const OPTS = {A:6,B:6,C:8,D:8,E:8};
+const N = 12;
+const LS = {key:'spm_key_v1', recs:'spm_records_v1', norms:'spm_norms_v1', comp:'spm_comp_v1', incE:'spm_incE_v1'};
+
+const $ = id => document.getElementById(id);
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+
+let key = load(LS.key, {});
+let records = load(LS.recs, []);
+$('includeE').checked = load(LS.incE, true);
+
+const activeSets = () => $('includeE').checked ? SETS : SETS.slice(0,4);
+
+/* ---------- tabs ---------- */
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-selected', x === b));
+  ['score','key','norms','data'].forEach(t => $('tab-'+t).classList.toggle('hidden', t !== b.dataset.tab));
+  if (b.dataset.tab === 'data') renderData();
+  if (b.dataset.tab === 'score') { buildResp(); score(); }
+});
+
+/* ---------- grid builder ---------- */
+function buildGrid(table, prefix, values, onInput){
+  const sets = activeSets();
+  let h = '<thead><tr><th>Item</th>' + sets.map(s => `<th>Set ${s}<br><span class="note">1–${OPTS[s]}</span></th>`).join('') + '</tr></thead><tbody>';
+  for (let i = 1; i <= N; i++){
+    h += `<tr><td class="item">${i}</td>`;
+    for (const s of sets){
+      const id = `${prefix}-${s}${i}`, v = values[s+i] ?? '';
+      h += `<td id="c-${id}"><input id="${id}" data-s="${s}" data-i="${i}" inputmode="numeric" maxlength="1" value="${v}" aria-label="Set ${s} item ${i}"></td>`;
+    }
+    h += '</tr>';
+  }
+  h += '</tbody>';
+  if (prefix === 'r') h += '<tfoot><tr><td>Score</td>' + sets.map(s => `<td id="tot-${s}">0</td>`).join('') + '</tr></tfoot>';
+  table.innerHTML = h;
+  table.querySelectorAll('input').forEach(inp => {
+    inp.addEventListener('input', () => {
+      const s = inp.dataset.s, max = OPTS[s];
+      inp.value = inp.value.replace(/[^0-9]/g,'');
+      if (inp.value && (+inp.value < 1 || +inp.value > max)) inp.value = '';
+      onInput && onInput();
+      if (inp.value) move(inp, 1);
+    });
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === 'ArrowDown'){ e.preventDefault(); move(inp, 1); }
+      if (e.key === 'ArrowUp'){ e.preventDefault(); move(inp, -1); }
+    });
+  });
+  function move(inp, d){
+    const sets = activeSets(); let s = inp.dataset.s, i = +inp.dataset.i + d;
+    if (i > N){ const k = sets.indexOf(s) + 1; if (k >= sets.length) return; s = sets[k]; i = 1; }
+    if (i < 1){ const k = sets.indexOf(s) - 1; if (k < 0) return; s = sets[k]; i = N; }
+    const nxt = $(`${prefix}-${s}${i}`); nxt && nxt.focus() && nxt.select();
+  }
+}
+const readGrid = prefix => {
+  const o = {};
+  document.querySelectorAll(`[id^="${prefix}-"]`).forEach(inp => { if (inp.tagName === 'INPUT' && inp.value) o[inp.dataset.s + inp.dataset.i] = +inp.value; });
+  return o;
+};
+
+/* ---------- answer key ---------- */
+function buildKey(){ buildGrid($('keyTable'), 'k', key); }
+$('saveKeyBtn').onclick = () => {
+  key = readGrid('k'); save(LS.key, key);
+  const need = activeSets().length * N, have = activeSets().reduce((n,s)=>n+[...Array(N)].filter((_,i)=>key[s+(i+1)]).length,0);
+  $('keyMsg').textContent = `Key saved (${have}/${need} items filled).`;
+};
+$('exportKeyBtn').onclick = () => download('spm_answer_key.json', JSON.stringify(readGrid('k'), null, 1), 'application/json');
+$('importKey').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  f.text().then(t => { try { key = JSON.parse(t); save(LS.key, key); buildKey(); $('keyMsg').textContent = 'Key imported.'; } catch { $('keyMsg').textContent = 'Could not read that file.'; } });
+};
+
+/* ---------- responses & scoring ---------- */
+let resp = {};
+function buildResp(){
+  buildGrid($('respTable'), 'r', resp, () => { resp = readGrid('r'); score(); });
+  const complete = activeSets().every(s => [...Array(N)].every((_,i) => key[s+(i+1)]));
+  $('keyMissing').classList.toggle('hidden', complete);
+}
+
+function compute(r){
+  const sets = activeSets(), per = {};
+  let total = 0, answered = 0;
+  for (const s of sets){
+    per[s] = 0;
+    for (let i = 1; i <= N; i++){
+      if (r[s+i]) answered++;
+      if (r[s+i] && key[s+i] && r[s+i] === key[s+i]){ per[s]++; total++; }
+    }
+  }
+  return {per, total, answered, max: sets.length * N};
+}
+
+function percentileFor(age, total){
+  const rows = parseLines($('normText').value, 4);
+  if (!rows.length || !age) return null;
+  const band = rows.filter(r => age >= r[0] && age <= r[1]).sort((a,b) => a[2]-b[2]);
+  if (!band.length) return null;
+  let p = null;
+  for (const r of band) if (r[2] <= total) p = r[3];
+  return p ?? Math.min(...band.map(r => r[3]));
+}
+const gradeFor = p => p == null ? '—' : p >= 95 ? 'I (Superior)' : p >= 75 ? 'II (Above average)' : p >= 25 ? 'III (Average)' : p > 5 ? 'IV (Below average)' : 'V (Impaired)';
+
+function parseLines(txt, n){
+  return txt.split(/\r?\n/).map(l => l.split(/[,\t;]/).map(x => parseFloat(x.trim()))).filter(a => a.length >= n && a.slice(0,n).every(x => !isNaN(x)));
+}
+
+function score(){
+  const sets = activeSets(), res = compute(resp);
+  for (const s of sets){
+    $('tot-'+s).textContent = res.per[s] + ' / ' + N;
+    for (let i = 1; i <= N; i++){
+      const td = $(`c-r-${s}${i}`); td.className = '';
+      if (resp[s+i] && key[s+i]) td.className = resp[s+i] === key[s+i] ? 'ok' : 'bad';
+    }
+  }
+  const age = parseFloat($('page').value), pct = percentileFor(age, res.total);
+  $('stats').innerHTML =
+    stat('Raw total', `${res.total} / ${res.max}`) +
+    sets.map(s => stat('Set '+s, res.per[s])).join('') +
+    stat('Items answered', `${res.answered} / ${res.max}`) +
+    stat('Percentile', pct ?? '—') +
+    stat('Grade', gradeFor(pct));
+
+  // discrepancy check
+  const comp = parseLines($('compText').value, 6).find(r => r[0] === res.total);
+  if (comp && sets.length === 5){
+    const d = sets.map((s,k) => res.per[s] - comp[k+1]);
+    const bad = d.some(x => Math.abs(x) > 2);
+    $('discrep').innerHTML = `<table style="max-width:600px"><tr><th></th>${sets.map(s=>`<th>${s}</th>`).join('')}</tr>
+      <tr><td>Expected</td>${comp.slice(1,6).map(x=>`<td>${x}</td>`).join('')}</tr>
+      <tr><td>Obtained</td>${sets.map(s=>`<td>${res.per[s]}</td>`).join('')}</tr>
+      <tr><td>Discrepancy</td>${d.map(x=>`<td class="${Math.abs(x)>2?'bad':'ok'}">${x>0?'+':''}${x}</td>`).join('')}</tr></table>
+      <p class="note">${bad ? '<span class="warn">A discrepancy exceeds ±2 — the score may not be a consistent estimate; review the protocol.</span>' : 'All discrepancies within ±2 — score is consistent.'}</p>`;
+  } else $('discrep').innerHTML = '';
+}
+const stat = (k, v) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`;
+
+$('page').oninput = score;
+$('includeE').onchange = () => { save(LS.incE, $('includeE').checked); buildKey(); buildResp(); score(); };
+$('clearBtn').onclick = () => { if (confirm('Clear all responses for this participant?')){ resp = {}; buildResp(); score(); } };
+$('printBtn').onclick = () => window.print();
+
+$('saveBtn').onclick = () => {
+  const id = $('pid').value.trim();
+  if (!id){ $('saveMsg').textContent = 'Enter a Participant ID first.'; return; }
+  const res = compute(resp), age = parseFloat($('page').value) || '', pct = percentileFor(age, res.total);
+  const rec = {id, name: $('pname').value.trim(), age, gender: $('pgender').value, date: $('pdate').value,
+               sets: activeSets().join(''), per: res.per, total: res.total, percentile: pct ?? '', grade: pct == null ? '' : gradeFor(pct), resp: {...resp}};
+  const idx = records.findIndex(r => r.id === id);
+  if (idx >= 0){ if (!confirm(`Record ${id} exists. Overwrite?`)) return; records[idx] = rec; } else records.push(rec);
+  save(LS.recs, records);
+  $('saveMsg').textContent = `Saved ${id} (total ${res.total}). ${records.length} record(s) stored.`;
+  resp = {}; ['pid','pname','page'].forEach(x => $(x).value = ''); $('pgender').value = '';
+  buildResp(); score(); $('pid').focus();
+};
+
+/* ---------- norms ---------- */
+$('normText').value = load(LS.norms, '');
+$('compText').value = load(LS.comp, '');
+$('saveNormBtn').onclick = () => {
+  save(LS.norms, $('normText').value); save(LS.comp, $('compText').value);
+  $('normMsg').textContent = `Saved: ${parseLines($('normText').value,4).length} norm rows, ${parseLines($('compText').value,6).length} composition rows.`;
+};
+
+/* ---------- records ---------- */
+function renderData(){
+  if (!records.length){ $('dataTable').innerHTML = '<tr><td>No records saved yet.</td></tr>'; return; }
+  $('dataTable').innerHTML = '<tr><th>ID</th><th>Name</th><th>Age</th><th>Gender</th><th>Date</th>' + SETS.map(s=>`<th>${s}</th>`).join('') +
+    '<th>Total</th><th>%ile</th><th>Grade</th><th class="noprint"></th></tr>' +
+    records.map((r,i) => `<tr><td>${esc(r.id)}</td><td>${esc(r.name)}</td><td>${r.age}</td><td>${esc(r.gender)}</td><td>${r.date}</td>` +
+      SETS.map(s => `<td>${r.per[s] ?? ''}</td>`).join('') +
+      `<td><b>${r.total}</b></td><td>${r.percentile}</td><td>${r.grade}</td>
+       <td class="noprint"><button class="ghost" onclick="editRec(${i})">Edit</button> <button class="danger" onclick="delRec(${i})">Delete</button></td></tr>`).join('');
+}
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+window.delRec = i => { if (confirm(`Delete record ${records[i].id}?`)){ records.splice(i,1); save(LS.recs, records); renderData(); } };
+window.editRec = i => {
+  const r = records[i];
+  $('pid').value = r.id; $('pname').value = r.name; $('page').value = r.age; $('pgender').value = r.gender; $('pdate').value = r.date;
+  $('includeE').checked = r.sets.includes('E'); resp = {...r.resp};
+  document.querySelector('[data-tab=score]').click();
+};
+$('wipeBtn').onclick = () => { if (confirm('Delete ALL saved records? This cannot be undone.')){ records = []; save(LS.recs, records); renderData(); } };
+
+const csvCell = v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g,'""')}"` : v;
+$('csvBtn').onclick = () => {
+  const head = ['ID','Name','Age','Gender','Date',...SETS.map(s=>'Set_'+s),'Total','Percentile','Grade'];
+  const rows = records.map(r => [r.id,r.name,r.age,r.gender,r.date,...SETS.map(s => r.per[s] ?? ''),r.total,r.percentile,r.grade]);
+  download('spm_scores.csv', [head,...rows].map(r => r.map(csvCell).join(',')).join('\n'), 'text/csv');
+};
+$('csvItemBtn').onclick = () => {
+  const items = SETS.flatMap(s => [...Array(N)].map((_,i) => s+(i+1)));
+  const head = ['ID',...items,'Total'];
+  const rows = records.map(r => [r.id, ...items.map(it => r.sets.includes(it[0]) ? (r.resp[it] && r.resp[it] === key[it] ? 1 : 0) : ''), r.total]);
+  download('spm_item_level.csv', [head,...rows].map(r => r.map(csvCell).join(',')).join('\n'), 'text/csv');
+};
+function download(name, text, type){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* ---------- init ---------- */
+$('pdate').valueAsDate = new Date();
+buildKey(); buildResp(); score();
+</script>
+</body>
+</html>
